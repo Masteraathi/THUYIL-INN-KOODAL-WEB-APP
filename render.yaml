@@ -1,0 +1,43 @@
+databases:
+  - name: thuyil-inn-koodal-db
+    databaseName: thuyil_inn_koodal
+    user: thuyil_app
+    plan: free
+
+services:
+  - type: web
+    name: thuyil-inn-koodal
+    runtime: node
+    plan: free
+    buildCommand: npm ci && npx prisma db push --skip-generate && npm run db:seed && npx next build --webpack
+    startCommand: npm run start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: DATABASE_URL
+        fromDatabase:
+          name: thuyil-inn-koodal-db
+          property: connectionString
+      - key: SESSION_SIGNING_SECRET
+        generateValue: true
+      - key: GOV_ID_ENCRYPTION_KEY
+        generateValue: true
+      - key: DEFAULT_STAFF_PASSCODE
+        value: "202609"
+      - key: STAFF_ADMIN_NAME
+        value: "Logesh G"
+      - key: STAFF_ADMIN_EMAIL
+        value: "admin091183@thuyilinnkoodal.in"
+      - key: STAFF_ADMIN_PASSCODE
+        value: "202609"
+      - key: HOSTEL_GSTIN
+        value: "33AABCT6250M1Z4"
+      - key: HOSTEL_PAN
+        value: "AABCT6250M"
+      - key: HOSTEL_PHONE
+        value: "+91 98421 62503"
+      - key: HOSTEL_EMAIL
+        value: "desk@thuyilinnkoodal.in"
+      - key: COOKIE_SECURE
+        value: "true"
