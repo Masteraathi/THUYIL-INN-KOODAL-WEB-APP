@@ -1,0 +1,96 @@
+===========================================================================
+THUYIL INN KOODAL — PUBLISHING, HOSTING & SHARED DATABASE ARCHITECTURE GUIDE
+Web (Next.js) + Mobile (Flutter) -> Unified PostgreSQL Backend Server
+===========================================================================
+
+1. SHARED ARCHITECTURE OVERVIEW
+   Both the Web UI (`src/`) and the Flutter Mobile App (`mobile_flutter/`)
+   connect to the EXACT SAME Next.js API server & PostgreSQL database:
+
+   [ Web Browser (Next.js Cookie Auth) ]  ---\
+                                             +--> [ Next.js API Server :3000 ] <--> [ PostgreSQL ]
+   [ Flutter Mobile App (Bearer Token) ] ---/       (/api/health, /api/auth/login,
+                                                     /api/snapshot, /api/events SSE,
+                                                     /api/bookings, /api/beds/actions,
+                                                     /api/qr-passes, /api/police-reports,
+                                                     /api/staff/users)
+
+   - Automatic PostgreSQL Schema & Advisory Locking:
+     When `DATABASE_URL` is configured in `.env`, `src/lib/pg.ts` automatically
+     creates `hostel_runtime_state` (`id`, `state_json`, `passcodes_json`,
+     `updated_at`) on startup (`ensurePgRuntimeSchema`), loads initial state if
+     empty (`loadPgRuntimeSnapshot`), and serializes writes with
+     `pg_advisory_xact_lock(9021077)` inside `BEGIN...COMMIT` transactions.
+   - Real-Time Sync Across Web & Mobile:
+     Every mutation broadcasts via `/api/events` (Server-Sent Events), updating
+     both browser clients and the Flutter `ThuyilApiClient` live listener.
+   - Dual Cookie + Bearer Authentication (`src/lib/auth.ts`):
+     Web browsers use HttpOnly cookie `thuyil_inn_session`. Flutter mobile apps
+     receive `{ ok: true, token, session }` from `POST /api/auth/login` and
+     send `Authorization: Bearer <token>` on all API calls.
+
+2. REQUIRED ENVIRONMENT VARIABLES (`.env` / Hosting Provider)
+   Copy `.env.example` to `.env` and configure:
+     DATABASE_URL="postgresql://USER:PASSWORD@HOST:5432/thuyil_hostel?sslmode=require"
+     SESSION_SIGNING_SECRET="<generate 64-char random hex secret>"
+     ID_ENCRYPTION_KEY="<generate 32-byte / 64-char AES-256 hex key>"
+     DEFAULT_STAFF_PASSCODE="<strong production default passcode>"
+     STAFF_ADMIN_EMAIL="admin091183@thuyilinnkoodal.in"
+     STAFF_ADMIN_NAME="Logesh G"
+     STAFF_ADMIN_PASSCODE="<strong owner admin passcode>"
+     PG_SSL="true"   # set for managed PostgreSQL (Neon, Supabase, RDS, Render)
+
+3. DATABASE INITIALIZATION (PRISMA + POSTGRESQL)
+   Step A — Install dependencies & generate Prisma client:
+     npm install
+     npx prisma generate
+   Step B — Apply schema & seed master tables (optional normalized mirror):
+     npx prisma db push
+     npm run db:seed
+   (Note: Even on a fresh empty PostgreSQL database, simply pointing
+   `DATABASE_URL` at the database auto-bootstraps `hostel_runtime_state` on
+   the very first API request!)
+
+4. DEPLOYING THE BACKEND + WEB SERVER TO PRODUCTION
+   Option A — Ubuntu VPS / Cloud VM (DigitalOcean / AWS EC2 / Hetzner) + Caddy/Nginx:
+     1) Clone repo, create `.env` with `DATABASE_URL` and strong secrets.
+     2) Build production bundle:
+          npm ci
+          npx next build --webpack
+     3) Run persistently with PM2 or systemd:
+          npm run start
+        (Binds port 3000; health check at `GET /api/health` -> `database: "postgresql"`).
+     4) Configure Nginx / Caddy reverse proxy on HTTPS (`https://hostel.yourdomain.com`)
+        forwarding to `http://127.0.0.1:3000` with `proxy_buffering off` on `/api/events`
+        for smooth SSE real-time updates!
+
+   Option B — Managed PaaS (Railway / Render / Fly.io + Managed Postgres / Neon / Supabase):
+     1) Connect Git repository to Railway or Render Web Service.
+     2) Set Build Command: `npm install && npx next build --webpack`
+     3) Set Start Command: `npm run start`
+     4) Attach managed PostgreSQL instance (`DATABASE_URL` injected automatically).
+     5) Verify deployment via `GET https://<your-domain>/api/health`.
+
+5. RUNNING & BUILDING THE FLUTTER MOBILE APP (`mobile_flutter/`)
+   Step A — Verify Flutter toolchain:
+     cd mobile_flutter
+     flutter pub get
+     flutter analyze
+     flutter test
+
+   Step B — Connect Mobile App to Your Server:
+     - Tap the top-right status pill on the Login Showcase screen
+       ("CHECKING SERVER..." / "POSTGRESQL") to enter your Server Base URL:
+         * Android Emulator -> Localhost PC   : http://10.0.2.2:3000
+         * Physical Phone on Same Office WiFi : http://<YOUR-PC-LAN-IP>:3000
+         * Production HTTPS Server             : https://hostel.yourdomain.com
+     - Tap "CONNECT & PING /API/HEALTH" to verify PostgreSQL database status.
+
+   Step C — Build Release Android APK / App Bundle for Staff Phones:
+     flutter build apk --release
+     # Output APK: mobile_flutter/build/app/outputs/flutter-apk/app-release.apk
+     # Play Store App Bundle: flutter build appbundle --release
+
+   Step D — Build iOS IPA (on macOS with Xcode):
+     flutter build ios --release
+===========================================================================

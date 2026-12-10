@@ -1,0 +1,9 @@
+{
+  "name": "Thuyil Inn Koodal — Madurai Hostel OS",
+  "short_name": "Thuyil Inn",
+  "description": "Smart Backpacker Hostel Management & One-Time QR Check-In/Out — Madakkulam, Madurai",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#06201F",
+  "theme_color": "#C9A45C"
+}

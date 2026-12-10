@@ -1,0 +1,548 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model HostelMaster {
+  id                  String   @id @default(uuid())
+  code                String   @unique
+  name                String
+  legalName           String   @map("legal_name")
+  gstin               String?
+  pan                 String?
+  address             String
+  city                String
+  district            String
+  state               String
+  pinCode             String   @map("pin_code")
+  phone               String
+  email               String
+  policeStationName   String   @map("police_station_name")
+  policeJurisdiction  String   @map("police_jurisdiction")
+  checkInTime         String   @default("13:00") @map("check_in_time")
+  checkOutTime        String   @default("11:00") @map("check_out_time")
+  isActive            Boolean  @default(true) @map("is_active")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  cabins              CabinMaster[]
+  staffUsers          StaffUser[]
+  taxConfigurations   TaxConfiguration[]
+
+  @@map("hostel_master")
+}
+
+model CabinMaster {
+  id          String   @id @default(uuid())
+  hostelId    String   @map("hostel_id")
+  code        String   @unique
+  name        String
+  floorNumber Int      @default(1) @map("floor_number")
+  genderRule  String   @default("MIXED") @map("gender_rule")
+  capacity    Int      @default(8)
+  positionX   Float    @default(0) @map("position_x")
+  positionZ   Float    @default(0) @map("position_z")
+  isActive    Boolean  @default(true) @map("is_active")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  hostel      HostelMaster @relation(fields: [hostelId], references: [id])
+  beds        BedMaster[]
+
+  @@map("cabin_master")
+}
+
+model BedMaster {
+  id              String   @id @default(uuid())
+  cabinId         String   @map("cabin_id")
+  bedCode         String   @unique @map("bed_code")
+  bunkNumber      Int      @map("bunk_number")
+  level           String   // UPPER | LOWER
+  baseTariff      Decimal  @db.Decimal(10, 2) @map("base_tariff")
+  operationalState String  @default("READY") @map("operational_state") // READY | CLEANING_PENDING | CLEANING_IN_PROGRESS | INSPECTION_PENDING | MAINTENANCE_BLOCKED
+  posX            Float    @default(0) @map("pos_x")
+  posY            Float    @default(0) @map("pos_y")
+  posZ            Float    @default(0) @map("pos_z")
+  isActive        Boolean  @default(true) @map("is_active")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  cabin           CabinMaster @relation(fields: [cabinId], references: [id])
+  allocations     BedAllocation[]
+  housekeepingTasks HousekeepingTask[]
+  maintenanceRecords MaintenanceRecord[]
+  transfersFrom   BedTransfer[] @relation("TransferFromBed")
+  transfersTo     BedTransfer[] @relation("TransferToBed")
+
+  @@map("bed_master")
+}
+
+model GuestMaster {
+  id                 String   @id @default(uuid())
+  permanentGuestCode String   @unique @map("permanent_guest_code")
+  fullName           String   @map("full_name")
+  gender             String   // MALE | FEMALE | OTHER
+  dateOfBirth        DateTime? @map("date_of_birth")
+  nationality        String   @default("Indian")
+  mobile             String   @unique
+  email              String?
+  addressLine        String   @map("address_line")
+  city               String
+  district           String
+  state              String
+  pinCode            String   @map("pin_code")
+  emergencyName      String?  @map("emergency_name")
+  emergencyPhone     String?  @map("emergency_phone")
+  idType             String   @map("id_type") // AADHAAR | PASSPORT | VOTER_ID | DRIVING_LICENSE
+  idNumberEncrypted  String   @map("id_number_encrypted")
+  idNumberMasked     String   @map("id_number_masked")
+  verificationStatus String   @default("PENDING") @map("verification_status") // PENDING | VERIFIED | REJECTED
+  verifiedByStaffId  String?  @map("verified_by_staff_id")
+  totalStays         Int      @default(0) @map("total_stays")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  documents          GuestDocument[]
+  bookingGuests      BookingGuest[]
+  bedAllocations     BedAllocation[]
+  checkinCheckouts   CheckinCheckout[]
+  policeReportEntries PoliceReportEntry[]
+
+  @@map("guest_master")
+}
+
+model GuestDocument {
+  id                  String   @id @default(uuid())
+  guestId             String   @map("guest_id")
+  documentType        String   @map("document_type")
+  fileName            String   @map("file_name")
+  encryptedStorageUri String   @map("encrypted_storage_uri")
+  checksumSha256      String   @map("checksum_sha256")
+  uploadedVia         String   @default("PORTAL") @map("uploaded_via")
+  verified            Boolean  @default(false)
+  createdAt           DateTime @default(now()) @map("created_at")
+
+  guest               GuestMaster @relation(fields: [guestId], references: [id])
+
+  @@map("guest_documents")
+}
+
+model BookingMaster {
+  id                String   @id @default(uuid())
+  bookingCode       String   @unique @map("booking_code") // HOST-YYMMDD-001
+  source            String   // MakeMyTrip | Goibibo | Google/Direct | Website | WhatsApp | Phone | Walk-in | Repeat
+  otaReference      String?  @map("ota_reference")
+  status            String   // Enquiry | Pending Confirmation | Confirmed | Partially Paid | Checked-in | Checked-out | Cancelled | No-show
+  primaryGuestName  String   @map("primary_guest_name")
+  primaryMobile     String   @map("primary_mobile")
+  primaryEmail      String?  @map("primary_email")
+  checkInDate       DateTime @map("check_in_date")
+  checkOutDate      DateTime @map("check_out_date")
+  nights            Int
+  bedCount          Int      @default(1) @map("bed_count")
+  totalAmount       Decimal  @db.Decimal(12, 2) @map("total_amount")
+  taxAmount         Decimal  @db.Decimal(12, 2) @default(0) @map("tax_amount")
+  paidAmount        Decimal  @db.Decimal(12, 2) @default(0) @map("paid_amount")
+  balanceAmount     Decimal  @db.Decimal(12, 2) @default(0) @map("balance_amount")
+  otaCollectionMode String   @default("PAY_AT_PROPERTY") @map("ota_collection_mode") // OTA_PREPAID | PAY_AT_PROPERTY
+  selfCheckinToken  String   @unique @map("self_checkin_token")
+  selfCheckinStatus String   @default("NOT_STARTED") @map("self_checkin_status") // NOT_STARTED | SUBMITTED | APPROVED | REJECTED
+  notes             String?
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+
+  bookingGuests     BookingGuest[]
+  bedAllocations    BedAllocation[]
+  stayExtensions    StayExtension[]
+  bedTransfers      BedTransfer[]
+  checkinCheckouts  CheckinCheckout[]
+  payments          PaymentTransaction[]
+  receipts          ReceiptMaster[]
+  invoices          InvoiceMaster[]
+
+  @@map("booking_master")
+}
+
+model BookingGuest {
+  id            String   @id @default(uuid())
+  bookingId     String   @map("booking_id")
+  guestId       String   @map("guest_id")
+  isPrimary     Boolean  @default(false) @map("is_primary")
+  assignedBedId String?  @map("assigned_bed_id")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  booking       BookingMaster @relation(fields: [bookingId], references: [id])
+  guest         GuestMaster   @relation(fields: [guestId], references: [id])
+
+  @@unique([bookingId, guestId])
+  @@map("booking_guests")
+}
+
+model BedAllocation {
+  id              String   @id @default(uuid())
+  bookingId       String   @map("booking_id")
+  bedId           String   @map("bed_id")
+  guestId         String   @map("guest_id")
+  startDate       DateTime @map("start_date")
+  endDate         DateTime @map("end_date")
+  allocationState String   @default("RESERVED") @map("allocation_state") // RESERVED | ACTIVE | TRANSFERRED | RELEASED | CANCELLED
+  nightlyRate     Decimal  @db.Decimal(10, 2) @map("nightly_rate")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  booking         BookingMaster @relation(fields: [bookingId], references: [id])
+  bed             BedMaster     @relation(fields: [bedId], references: [id])
+  guest           GuestMaster   @relation(fields: [guestId], references: [id])
+
+  @@index([bedId, startDate, endDate, allocationState])
+  @@map("bed_allocations")
+}
+
+model StayExtension {
+  id               String   @id @default(uuid())
+  bookingId        String   @map("booking_id")
+  guestId          String   @map("guest_id")
+  previousEndDate  DateTime @map("previous_end_date")
+  requestedEndDate DateTime @map("requested_end_date")
+  extraNights      Int      @map("extra_nights")
+  extraCharge      Decimal  @db.Decimal(10, 2) @map("extra_charge")
+  sameBedAvailable Boolean  @map("same_bed_available")
+  assignedBedCode  String   @map("assigned_bed_code")
+  status           String   @default("PENDING") // PENDING | APPROVED | REJECTED
+  approvedBy       String?  @map("approved_by")
+  createdAt        DateTime @default(now()) @map("created_at")
+
+  booking          BookingMaster @relation(fields: [bookingId], references: [id])
+
+  @@map("stay_extensions")
+}
+
+model BedTransfer {
+  id           String   @id @default(uuid())
+  bookingId    String   @map("booking_id")
+  guestId      String   @map("guest_id")
+  fromBedId    String   @map("from_bed_id")
+  toBedId      String   @map("to_bed_id")
+  transferDate DateTime @default(now()) @map("transfer_date")
+  reason       String
+  performedBy  String   @map("performed_by")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  booking      BookingMaster @relation(fields: [bookingId], references: [id])
+  fromBed      BedMaster     @relation("TransferFromBed", fields: [fromBedId], references: [id])
+  toBed        BedMaster     @relation("TransferToBed", fields: [toBedId], references: [id])
+
+  @@map("bed_transfers")
+}
+
+model CheckinCheckout {
+  id               String    @id @default(uuid())
+  bookingId        String    @map("booking_id")
+  guestId          String    @map("guest_id")
+  bedCode          String    @map("bed_code")
+  cabinCode        String    @map("cabin_code")
+  actualCheckin    DateTime  @map("actual_checkin")
+  actualCheckout   DateTime? @map("actual_checkout")
+  checkinMethod    String    @default("RECEPTION") @map("checkin_method") // SELF_PORTAL | RECEPTION
+  digitalSignature String?   @map("digital_signature")
+  rulesAccepted    Boolean   @default(false) @map("rules_accepted")
+  verifiedByStaff  String?   @map("verified_by_staff")
+  checkoutByStaff  String?   @map("checkout_by_staff")
+  createdAt        DateTime  @default(now()) @map("created_at")
+
+  booking          BookingMaster @relation(fields: [bookingId], references: [id])
+  guest            GuestMaster   @relation(fields: [guestId], references: [id])
+
+  @@index([actualCheckin, actualCheckout])
+  @@map("checkin_checkout")
+}
+
+model PaymentTransaction {
+  id               String   @id @default(uuid())
+  bookingId        String   @map("booking_id")
+  paymentType      String   @map("payment_type") // ADVANCE | BALANCE | EXTENSION | SUPPLEMENTARY
+  paymentMode      String   @map("payment_mode") // Cash | UPI | Bank Transfer | Payment Gateway | OTA Prepaid | OTA Pay-at-Property
+  collectionBucket String   @map("collection_bucket") // PROPERTY_COLLECTION | OTA_SETTLEMENT
+  amount           Decimal  @db.Decimal(12, 2)
+  referenceNumber  String?  @map("reference_number")
+  receivedBy       String   @map("received_by")
+  status           String   @default("CAPTURED") // CAPTURED | VOIDED | REFUNDED
+  paidAt           DateTime @default(now()) @map("paid_at")
+
+  booking          BookingMaster @relation(fields: [bookingId], references: [id])
+  receipts         ReceiptMaster[]
+
+  @@map("payment_transactions")
+}
+
+model ReceiptMaster {
+  id            String   @id @default(uuid())
+  receiptNumber String   @unique @map("receipt_number") // ADV-YYYY-XXXX | PAY-YYYY-XXXX
+  receiptKind   String   @map("receipt_kind") // ADVANCE | PAYMENT
+  bookingId     String   @map("booking_id")
+  paymentId     String   @map("payment_id")
+  guestName     String   @map("guest_name")
+  amount        Decimal  @db.Decimal(12, 2)
+  paymentMode   String   @map("payment_mode")
+  status        String   @default("ISSUED") // ISSUED | VOIDED
+  voidReason    String?  @map("void_reason")
+  issuedAt      DateTime @default(now()) @map("issued_at")
+
+  booking       BookingMaster      @relation(fields: [bookingId], references: [id])
+  payment       PaymentTransaction @relation(fields: [paymentId], references: [id])
+
+  @@map("receipt_master")
+}
+
+model InvoiceMaster {
+  id            String   @id @default(uuid())
+  invoiceNumber String   @unique @map("invoice_number") // INV-YYYY-XXXX
+  invoiceType   String   @default("TAX_INVOICE") @map("invoice_type") // TAX_INVOICE | SUPPLEMENTARY
+  bookingId     String   @map("booking_id")
+  guestName     String   @map("guest_name")
+  guestGstin    String?  @map("guest_gstin")
+  subTotal      Decimal  @db.Decimal(12, 2) @map("sub_total")
+  cgstAmount    Decimal  @db.Decimal(12, 2) @map("cgst_amount")
+  sgstAmount    Decimal  @db.Decimal(12, 2) @map("sgst_amount")
+  igstAmount    Decimal  @db.Decimal(12, 2) @default(0) @map("igst_amount")
+  grandTotal    Decimal  @db.Decimal(12, 2) @map("grand_total")
+  isImmutable   Boolean  @default(true) @map("is_immutable")
+  status        String   @default("ISSUED") // ISSUED | CREDITED
+  issuedAt      DateTime @default(now()) @map("issued_at")
+
+  booking       BookingMaster @relation(fields: [bookingId], references: [id])
+  items         InvoiceItem[]
+  creditNotes   CreditNote[]
+
+  @@map("invoice_master")
+}
+
+model InvoiceItem {
+  id          String  @id @default(uuid())
+  invoiceId   String  @map("invoice_id")
+  description String
+  hsnSacCode  String  @default("996311") @map("hsn_sac_code")
+  quantity    Int
+  unitPrice   Decimal @db.Decimal(10, 2) @map("unit_price")
+  taxRate     Decimal @db.Decimal(5, 2) @map("tax_rate")
+  lineTotal   Decimal @db.Decimal(12, 2) @map("line_total")
+
+  invoice     InvoiceMaster @relation(fields: [invoiceId], references: [id])
+
+  @@map("invoice_items")
+}
+
+model CreditNote {
+  id               String   @id @default(uuid())
+  creditNoteNumber String   @unique @map("credit_note_number") // CN-YYYY-XXXX
+  invoiceId        String   @map("invoice_id")
+  reason           String
+  amount           Decimal  @db.Decimal(12, 2)
+  gstAdjustment    Decimal  @db.Decimal(12, 2) @default(0) @map("gst_adjustment")
+  issuedBy         String   @map("issued_by")
+  issuedAt         DateTime @default(now()) @map("issued_at")
+
+  invoice          InvoiceMaster @relation(fields: [invoiceId], references: [id])
+  refunds          RefundRecord[]
+
+  @@map("credit_notes")
+}
+
+model RefundRecord {
+  id           String   @id @default(uuid())
+  refundNumber String   @unique @map("refund_number") // REF-YYYY-XXXX
+  bookingId    String   @map("booking_id")
+  creditNoteId String?  @map("credit_note_id")
+  amount       Decimal  @db.Decimal(12, 2)
+  refundMode   String   @map("refund_mode")
+  reason       String
+  approvedBy   String   @map("approved_by")
+  refundedAt   DateTime @default(now()) @map("refunded_at")
+
+  creditNote   CreditNote? @relation(fields: [creditNoteId], references: [id])
+
+  @@map("refund_records")
+}
+
+model HousekeepingTask {
+  id            String    @id @default(uuid())
+  bedId         String    @map("bed_id")
+  taskType      String    @default("CHECKOUT_TURNOVER") @map("task_type")
+  status        String    @default("CLEANING_PENDING") // CLEANING_PENDING | CLEANING_IN_PROGRESS | INSPECTION_PENDING | CLEAN_READY
+  assignedTo    String?   @map("assigned_to")
+  inspectedBy   String?   @map("inspected_by")
+  checklistJson String    @default("{}") @map("checklist_json")
+  notes         String?
+  createdAt     DateTime  @default(now()) @map("created_at")
+  completedAt   DateTime? @map("completed_at")
+
+  bed           BedMaster @relation(fields: [bedId], references: [id])
+
+  @@map("housekeeping_tasks")
+}
+
+model MaintenanceRecord {
+  id           String    @id @default(uuid())
+  bedId        String    @map("bed_id")
+  category     String    // Bed damage | Mattress | Electrical | AC/Fan | Plumbing | Locks
+  severity     String    @default("HIGH") // LOW | MEDIUM | HIGH | CRITICAL
+  description  String
+  blocksBed    Boolean   @default(true) @map("blocks_bed")
+  status       String    @default("OPEN") // OPEN | IN_REPAIR | RESOLVED
+  reportedBy   String    @map("reported_by")
+  resolvedBy   String?   @map("resolved_by")
+  createdAt    DateTime  @default(now()) @map("created_at")
+  resolvedAt   DateTime? @map("resolved_at")
+
+  bed          BedMaster @relation(fields: [bedId], references: [id])
+
+  @@map("maintenance_records")
+}
+
+model Notification {
+  id          String   @id @default(uuid())
+  channel     String   // WHATSAPP | SMS | EMAIL | IN_APP
+  recipient   String
+  templateKey String   @map("template_key")
+  subject     String
+  messageBody String   @map("message_body")
+  status      String   @default("SENT") // QUEUED | SENT | DELIVERED | FAILED
+  bookingCode String?  @map("booking_code")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@map("notifications")
+}
+
+model PoliceReport {
+  id            String   @id @default(uuid())
+  reportCode    String   @unique @map("report_code")
+  rangeType     String   @map("range_type") // DAILY | WEEKLY | 15_DAY | MONTHLY | CUSTOM
+  startDate     DateTime @map("start_date")
+  endDate       DateTime @map("end_date")
+  versionNumber Int      @default(1) @map("version_number")
+  parentReportId String? @map("parent_report_id")
+  status        String   @default("DRAFT") // DRAFT | GENERATED | SUBMITTED | CORRECTED
+  totalGuests   Int      @default(0) @map("total_guests")
+  generatedBy   String   @map("generated_by")
+  submittedAt   DateTime? @map("submitted_at")
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  entries       PoliceReportEntry[]
+
+  @@map("police_reports")
+}
+
+model PoliceReportEntry {
+  id             String    @id @default(uuid())
+  policeReportId String    @map("police_report_id")
+  guestId        String    @map("guest_id")
+  serialNumber   Int       @map("serial_number")
+  guestFullName  String    @map("guest_full_name")
+  idType         String    @map("id_type")
+  idNumberMasked String    @map("id_number_masked")
+  fullAddress    String    @map("full_address")
+  state          String
+  district       String
+  pinCode        String    @map("pin_code")
+  mobile         String
+  cabinBedLabel  String    @map("cabin_bed_label")
+  actualCheckin  DateTime  @map("actual_checkin")
+  actualCheckout DateTime? @map("actual_checkout")
+
+  policeReport   PoliceReport @relation(fields: [policeReportId], references: [id])
+  guest          GuestMaster  @relation(fields: [guestId], references: [id])
+
+  @@map("police_report_entries")
+}
+
+model StaffUser {
+  id           String   @id @default(uuid())
+  hostelId     String   @map("hostel_id")
+  staffCode    String   @unique @map("staff_code")
+  fullName     String   @map("full_name")
+  email        String   @unique
+  phone        String
+  roleName     String   @map("role_name") // OWNER_ADMIN | RECEPTION | HOUSEKEEPING
+  passwordHash String   @map("password_hash")
+  isActive     Boolean  @default(true) @map("is_active")
+  lastLoginAt  DateTime? @map("last_login_at")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  hostel       HostelMaster @relation(fields: [hostelId], references: [id])
+
+  @@map("staff_users")
+}
+
+model RolePermission {
+  id           String   @id @default(uuid())
+  roleName     String   @map("role_name")
+  moduleKey    String   @map("module_key")
+  canView      Boolean  @default(false) @map("can_view")
+  canCreate    Boolean  @default(false) @map("can_create")
+  canEdit      Boolean  @default(false) @map("can_edit")
+  canApprove   Boolean  @default(false) @map("can_approve")
+  canDecryptId Boolean  @default(false) @map("can_decrypt_id")
+
+  @@unique([roleName, moduleKey])
+  @@map("roles_permissions")
+}
+
+model AuditLog {
+  id          String   @id @default(uuid())
+  actorId     String   @map("actor_id")
+  actorName   String   @map("actor_name")
+  actorRole   String   @map("actor_role")
+  action      String
+  entityType  String   @map("entity_type")
+  entityId    String   @map("entity_id")
+  detailsJson String   @map("details_json")
+  ipAddress   String   @default("127.0.0.1") @map("ip_address")
+  createdAt   DateTime @default(now()) @map("created_at")
+
+  @@index([entityType, entityId])
+  @@map("audit_logs")
+}
+
+model Expense {
+  id          String   @id @default(uuid())
+  expenseCode String   @unique @map("expense_code")
+  category    String   // Housekeeping Supplies | Repairs | Utilities | Laundry | Petty Cash
+  description String
+  amount      Decimal  @db.Decimal(10, 2)
+  paymentMode String   @map("payment_mode") // Cash | UPI | Bank Transfer
+  recordedBy  String   @map("recorded_by")
+  expenseDate DateTime @default(now()) @map("expense_date")
+
+  @@map("expenses")
+}
+
+model TaxConfiguration {
+  id            String   @id @default(uuid())
+  hostelId      String   @map("hostel_id")
+  taxName       String   @map("tax_name")
+  hsnSacCode    String   @map("hsn_sac_code")
+  minTariff     Decimal  @db.Decimal(10, 2) @map("min_tariff")
+  maxTariff     Decimal  @db.Decimal(10, 2) @map("max_tariff")
+  cgstRate      Decimal  @db.Decimal(5, 2) @map("cgst_rate")
+  sgstRate      Decimal  @db.Decimal(5, 2) @map("sgst_rate")
+  igstRate      Decimal  @db.Decimal(5, 2) @map("igst_rate")
+  isActive      Boolean  @default(true) @map("is_active")
+
+  hostel        HostelMaster @relation(fields: [hostelId], references: [id])
+
+  @@map("tax_configuration")
+}
+
+model DocumentSequence {
+  id            String   @id @default(uuid())
+  prefix        String   // HOST | ADV | PAY | INV | CN | REF | POL
+  fiscalYear    String   @map("fiscal_year")
+  currentNumber Int      @default(0) @map("current_number")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  @@unique([prefix, fiscalYear])
+  @@map("document_sequences")
+}

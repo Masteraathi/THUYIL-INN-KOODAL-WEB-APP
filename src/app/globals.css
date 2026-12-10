@@ -1,0 +1,116 @@
+@import "tailwindcss";
+
+:root {
+  /* Strict 60% Dark Teal / 30% Gold / 10% White Palette */
+  --teal-deep: #06201f;
+  --teal-surface: #0a2b29;
+  --teal-elevated: #0f3835;
+  --gold-primary: #c9a45c;
+  --gold-soft: #dfc07c;
+  --gold-muted: rgba(201, 164, 92, 0.28);
+  --pure-white: #ffffff;
+  --white-muted: rgba(255, 255, 255, 0.72);
+  --font-sans: "Helvetica Neue", Helvetica, Arial, ui-sans-serif, system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+html,
+body {
+  min-height: 100%;
+  background-color: var(--teal-deep);
+  color: var(--pure-white);
+  font-family: var(--font-sans);
+  letter-spacing: -0.015em;
+  -webkit-font-smoothing: antialiased;
+}
+
+.font-serif-display {
+  font-family: var(--font-sans);
+  letter-spacing: -0.04em;
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+
+/* Crisp architectural Dark Teal panel with 1px brushed Gold hairline */
+.glass-panel {
+  background: #0a2b29;
+  border: 1px solid rgba(201, 164, 92, 0.3);
+  color: #ffffff;
+}
+
+/* White studio exception container */
+.glass-panel-white {
+  background: #ffffff;
+  border: 1px solid rgba(201, 164, 92, 0.45);
+  color: #06201f;
+}
+
+/* 5-Column Santal architectural vertical blueprint lines in subtle Gold */
+.arch-cols-teal {
+  background-image: linear-gradient(
+    to right,
+    rgba(201, 164, 92, 0.13) 1px,
+    transparent 1px
+  );
+  background-size: 20% 100%;
+}
+
+/* Perforated architectural acoustic grid ("Confident" band) */
+.arch-perforated-teal {
+  background-color: #082523;
+  background-image:
+    linear-gradient(to right, rgba(201, 164, 92, 0.14) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(201, 164, 92, 0.14) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
+/* Fine millimeter architectural drafting paper ("Quiet" band) */
+.arch-graph-teal {
+  background-color: #06201f;
+  background-image:
+    linear-gradient(to right, rgba(201, 164, 92, 0.09) 1px, transparent 1px),
+    linear-gradient(to bottom, rgba(201, 164, 92, 0.09) 1px, transparent 1px);
+  background-size: 16px 16px;
+}
+
+@media (pointer: fine) {
+  .architectural-cursor-active,
+  .architectural-cursor-active a,
+  .architectural-cursor-active button,
+  .architectural-cursor-active [role="button"] {
+    cursor: none !important;
+  }
+}
+
+::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+::-webkit-scrollbar-track {
+  background: #06201f;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(201, 164, 92, 0.45);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #c9a45c;
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
