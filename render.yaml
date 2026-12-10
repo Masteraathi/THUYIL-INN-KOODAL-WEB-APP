@@ -9,8 +9,13 @@ services:
     name: thuyil-inn-koodal
     runtime: node
     plan: free
+<<<<<<< HEAD
     buildCommand: npm ci --include=dev && npx next build --webpack
     startCommand: npm run db:push && npm run db:seed && npm run start
+=======
+    buildCommand: npm ci && npx prisma db push --skip-generate && npm run db:seed && npx next build --webpack
+    startCommand: npm run start
+>>>>>>> b08caaa02ed9f815301306652555fa49067f0ac5
     healthCheckPath: /api/health
     envVars:
       - key: NODE_ENV
