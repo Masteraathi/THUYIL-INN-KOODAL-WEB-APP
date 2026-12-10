@@ -10,10 +10,15 @@ export function getPgPool(): Pool | null {
   const url = process.env.DATABASE_URL;
   if (!url) return null;
   if (!globalForPg.__hostelPgPool) {
+    const needsSsl =
+      process.env.PG_SSL === "true" ||
+      url.includes("sslmode=require") ||
+      url.includes(".render.com");
     globalForPg.__hostelPgPool = new Pool({
       connectionString: url,
       max: 10,
       idleTimeoutMillis: 30000,
+      ...(needsSsl ? { ssl: { rejectUnauthorized: false } } : {}),
     });
   }
   return globalForPg.__hostelPgPool;

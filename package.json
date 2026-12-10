@@ -4,10 +4,11 @@
   "private": true,
   "scripts": {
     "dev": "next dev",
-    "build": "next build",
+    "build": "next build --webpack",
     "start": "next start",
     "lint": "next lint",
-    "db:seed": "node --experimental-strip-types prisma/seed.ts"
+    "db:push": "prisma db push --skip-generate",
+    "db:seed": "node scripts/db-seed.mjs"
   },
   "dependencies": {
     "@react-three/drei": "^10.7.9",
