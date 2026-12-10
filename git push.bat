@@ -49,26 +49,6 @@ if not exist ".gitignore" (
     ) > .gitignore
 )
 
-echo [4/7] Scanning for files larger than 95 MB (for Git LFS)...
-set "FOUND_LARGE=0"
-for /r %%F in (*) do (
-    echo "%%F" | findstr /i "\\.git\\ \\node_modules\\ \\.next\\ \\dist\\ \\build\\ \\__pycache__\\" >nul
-    if errorlevel 1 (
-        if %%~zF GTR %MAX_SIZE_BYTES% (
-            set "REL_PATH=%%F"
-            set "REL_PATH=!REL_PATH:%CD%\=!"
-            set "REL_PATH=!REL_PATH:\=/!"
-            echo   -> Tracking with LFS: !REL_PATH!
-            git lfs track "!REL_PATH!" >nul
-            set "FOUND_LARGE=1"
-        )
-    )
-)
-
-if "%FOUND_LARGE%"=="1" (
-    git add .gitattributes
-)
-
 echo [5/7] Staging all files...
 git add .
 
